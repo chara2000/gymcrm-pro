@@ -129,7 +129,7 @@ export default function PaginaLogin() {
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     className="w-full h-16 bg-white/[0.03] border border-white/5 rounded-2xl px-6 outline-none focus:border-brand-primario/30 transition-all text-sm font-bold text-white placeholder:text-white/10"
-                    placeholder="admin@zenith-hq.com"
+                    placeholder="admin@zenith.com"
                   />
                 </div>
               </div>

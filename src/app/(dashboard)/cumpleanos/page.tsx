@@ -92,17 +92,7 @@ export default function PaginaCumpleanos() {
     try {
       const supabase = crearClienteSupabase()
 
-      // Traer perfiles con fecha_nacimiento (todos los roles del gimnasio)
-      const { data: perfilesData, error: perfilesError } = await supabase
-        .from('perfiles')
-        .select('id, nombre_completo, email, telefono, rol, fecha_nacimiento, url_avatar, color_perfil')
-        .eq('gimnasio_id', gimnasio_id!)
-        .eq('esta_activo', true)
-        .not('fecha_nacimiento', 'is', null)
-
-      if (perfilesError) throw perfilesError
-
-      // También buscar en tabla miembros (fecha_nacimiento)
+      // fecha_nacimiento está en miembros (no en perfiles)
       const { data: miembrosData, error: miembrosError } = await supabase
         .from('miembros')
         .select(`
@@ -119,25 +109,6 @@ export default function PaginaCumpleanos() {
       const items: CumpleaneroItem[] = []
       const idsAgregados = new Set<string>()
 
-      // Procesar perfiles con fecha_nacimiento directa
-      for (const p of (perfilesData || [])) {
-        if (!p.fecha_nacimiento) continue
-        idsAgregados.add(p.id)
-        items.push({
-          id: p.id,
-          nombre_completo: p.nombre_completo,
-          email: p.email,
-          telefono: p.telefono,
-          rol: p.rol,
-          fecha_nacimiento: p.fecha_nacimiento,
-          url_avatar: p.url_avatar,
-          color_perfil: p.color_perfil,
-          dias_para_cumpleanos: calcularDiasParaCumpleanos(p.fecha_nacimiento),
-          edad: calcularEdad(p.fecha_nacimiento) + 1 // próxima edad
-        })
-      }
-
-      // Agregar miembros con fecha_nacimiento en tabla miembros (si no están ya)
       for (const m of (miembrosData || [])) {
         if (!m.fecha_nacimiento) continue
         const perfil = Array.isArray(m.perfiles) ? m.perfiles[0] : m.perfiles
