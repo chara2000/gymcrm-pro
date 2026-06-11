@@ -2,10 +2,11 @@
 
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Calendar, Clock, Users, MapPin, Zap, Save, Search } from 'lucide-react'
+import { X, Calendar, Clock, Users, MapPin, Zap, Save } from 'lucide-react'
 import { crearClienteSupabase } from '@/lib/supabase/cliente'
 import { useAuthStore } from '@/store/useAuthStore'
 import { toast } from 'sonner'
+import { useTiposClase, useTrainers } from '@/hooks/useGymData'
 
 interface ModalNuevaClaseProps {
   abierto: boolean
@@ -17,8 +18,6 @@ export function ModalNuevaClase({ abierto, onCerrar, onExito }: ModalNuevaClaseP
   const supabase = crearClienteSupabase()
   const { perfil } = useAuthStore()
   const [enviando, setEnviando] = useState(false)
-  const [tipos, setTipos] = useState<any[]>([])
-  const [entrenadores, setEntrenadores] = useState<any[]>([])
   const [datos, setDatos] = useState({
     tipo_clase_id: '',
     entrenador_id: '',
@@ -29,20 +28,16 @@ export function ModalNuevaClase({ abierto, onCerrar, onExito }: ModalNuevaClaseP
     sala: 'Sala Principal'
   })
 
+  // ✅ Datos con caché: no van a la DB si ya fueron cargados recientemente
+  const { data: tipos = [] } = useTiposClase(perfil?.gimnasio_id)
+  const { data: trainers = [] } = useTrainers(perfil?.gimnasio_id)
+
+  // Pre-seleccionar el primer tipo de clase disponible
   useEffect(() => {
-    if (abierto) {
-      supabase.from('tipos_clase').select('*').eq('esta_activo', true).then((res: any) => {
-        setTipos(res.data || [])
-        if (res.data?.length) {
-          setDatos(prev => ({ ...prev, tipo_clase_id: res.data[0].id }))
-        }
-      })
-      
-      supabase.from('perfiles').select('id, nombre_completo, trainers!inner(id)').eq('rol', 'entrenador').eq('gimnasio_id', perfil?.gimnasio_id).then((res: any) => {
-        setEntrenadores(res.data || [])
-      })
+    if (abierto && tipos.length > 0 && !datos.tipo_clase_id) {
+      setDatos(prev => ({ ...prev, tipo_clase_id: (tipos[0] as any).id }))
     }
-  }, [abierto, supabase, perfil])
+  }, [abierto, tipos])
 
   const manejarEnvio = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -149,7 +144,7 @@ export function ModalNuevaClase({ abierto, onCerrar, onExito }: ModalNuevaClaseP
                       value={datos.tipo_clase_id}
                       onChange={e => setDatos({...datos, tipo_clase_id: e.target.value})}
                     >
-                      {tipos.map(t => (
+                      {tipos.map((t: any) => (
                         <option key={t.id} value={t.id} className="bg-[#0A0A0B] text-white uppercase font-bold text-xs">{t.nombre}</option>
                       ))}
                     </select>
@@ -169,8 +164,10 @@ export function ModalNuevaClase({ abierto, onCerrar, onExito }: ModalNuevaClaseP
                       onChange={e => setDatos({...datos, entrenador_id: e.target.value})}
                     >
                       <option value="" className="bg-[#0A0A0B] text-white/40 uppercase font-bold text-xs">Sin asignar</option>
-                      {entrenadores.map(ent => (
-                        <option key={ent.id} value={ent.id} className="bg-[#0A0A0B] text-white uppercase font-bold text-xs">{ent.nombre_completo}</option>
+                      {trainers.map((ent: any) => (
+                        <option key={ent.id} value={ent.perfil_id} className="bg-[#0A0A0B] text-white uppercase font-bold text-xs">
+                          {(ent.perfil as any)?.nombre_completo || 'Entrenador'}
+                        </option>
                       ))}
                     </select>
                   </div>

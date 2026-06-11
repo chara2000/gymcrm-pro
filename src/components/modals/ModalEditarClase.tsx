@@ -1,10 +1,12 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Calendar, Clock, Users, MapPin, Zap, Save } from 'lucide-react'
 import { crearClienteSupabase } from '@/lib/supabase/cliente'
 import { toast } from 'sonner'
+import { useTiposClase, useTrainers } from '@/hooks/useGymData'
+import { useAuthStore } from '@/store/useAuthStore'
 
 interface ModalEditarClaseProps {
   abierto: boolean
@@ -14,10 +16,10 @@ interface ModalEditarClaseProps {
 }
 
 export function ModalEditarClase({ abierto, onCerrar, sesion, onExito }: ModalEditarClaseProps) {
-  const supabase = useMemo(() => crearClienteSupabase(), [])
+  const supabase = crearClienteSupabase()
+  const { perfil } = useAuthStore()
+  const gymId = sesion?.horario?.gimnasio_id || sesion?.gimnasio_id || perfil?.gimnasio_id
   const [enviando, setEnviando] = useState(false)
-  const [tipos, setTipos] = useState<any[]>([])
-  const [entrenadores, setEntrenadores] = useState<any[]>([])
   const [datos, setDatos] = useState({
     tipo_clase_id: '',
     entrenador_id: '',
@@ -28,29 +30,22 @@ export function ModalEditarClase({ abierto, onCerrar, sesion, onExito }: ModalEd
     sala: 'Sala Principal'
   })
 
+  // ✅ Datos con caché: no van a la DB si ya fueron cargados recientemente
+  const { data: tipos = [] } = useTiposClase(gymId)
+  const { data: trainers = [] } = useTrainers(gymId)
+
+  // Sincronizar formulario cuando se abre el modal con una sesión existente
   useEffect(() => {
-    if (abierto) {
-      supabase.from('tipos_clase').select('*').eq('esta_activo', true).then((res: any) => {
-        setTipos(res.data || [])
+    if (abierto && sesion) {
+      setDatos({
+        tipo_clase_id: sesion.horario?.tipo_clase_id || '',
+        entrenador_id: sesion.horario?.entrenador_id || '',
+        fecha: sesion.fecha || new Date().toISOString().split('T')[0],
+        hora_inicio: sesion.horario?.hora_inicio?.substring(0, 5) || '08:00',
+        hora_fin: sesion.horario?.hora_fin?.substring(0, 5) || '09:00',
+        capacidad_maxima: String(sesion.horario?.capacidad_maxima || 20),
+        sala: sesion.horario?.sala || 'Sala Principal'
       })
-      if (sesion) {
-        setDatos({
-          tipo_clase_id: sesion.horario?.tipo_clase_id || '',
-          entrenador_id: sesion.horario?.entrenador_id || '',
-          fecha: sesion.fecha || new Date().toISOString().split('T')[0],
-          hora_inicio: sesion.horario?.hora_inicio?.substring(0, 5) || '08:00',
-          hora_fin: sesion.horario?.hora_fin?.substring(0, 5) || '09:00',
-          capacidad_maxima: String(sesion.horario?.capacidad_maxima || 20),
-          sala: sesion.horario?.sala || 'Sala Principal'
-        })
-      }
-      
-      const gymId = sesion?.horario?.gimnasio_id || sesion?.gimnasio_id
-      if (gymId) {
-        supabase.from('perfiles').select('id, nombre_completo, trainers!inner(id)').eq('rol', 'entrenador').eq('gimnasio_id', gymId).then((res: any) => {
-          setEntrenadores(res.data || [])
-        })
-      }
     }
   }, [abierto, sesion])
 
@@ -153,7 +148,7 @@ export function ModalEditarClase({ abierto, onCerrar, sesion, onExito }: ModalEd
                       value={datos.tipo_clase_id}
                       onChange={e => setDatos({...datos, tipo_clase_id: e.target.value})}
                     >
-                      {tipos.map(t => (
+                      {tipos.map((t: any) => (
                         <option key={t.id} value={t.id} className="bg-[#0A0A0B] text-white uppercase font-bold text-xs">{t.nombre}</option>
                       ))}
                     </select>
@@ -173,8 +168,10 @@ export function ModalEditarClase({ abierto, onCerrar, sesion, onExito }: ModalEd
                       onChange={e => setDatos({...datos, entrenador_id: e.target.value})}
                     >
                       <option value="" className="bg-[#0A0A0B] text-white/40 uppercase font-bold text-xs">Sin asignar</option>
-                      {entrenadores.map(ent => (
-                        <option key={ent.id} value={ent.id} className="bg-[#0A0A0B] text-white uppercase font-bold text-xs">{ent.nombre_completo}</option>
+                      {trainers.map((ent: any) => (
+                        <option key={ent.id} value={ent.perfil_id} className="bg-[#0A0A0B] text-white uppercase font-bold text-xs">
+                          {(ent.perfil as any)?.nombre_completo || 'Entrenador'}
+                        </option>
                       ))}
                     </select>
                   </div>

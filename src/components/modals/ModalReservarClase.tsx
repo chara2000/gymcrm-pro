@@ -9,6 +9,7 @@ import { crearClienteSupabase } from '@/lib/supabase/cliente'
 import { ModalConfirmacionEliminar } from './ModalConfirmacionEliminar'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { useTrainers } from '@/hooks/useGymData'
 
 interface ModalReservarClaseProps {
   abierto: boolean
@@ -34,8 +35,9 @@ export function ModalReservarClase({ abierto, onCerrar, sesion, gimnasioId, onEx
   
   // Estados para cambiar entrenador
   const [editandoEntrenador, setEditandoEntrenador] = useState(false)
-  const [entrenadores, setEntrenadores] = useState<any[]>([])
-  const [cargandoEntrenadores, setCargandoEntrenadores] = useState(false)
+
+  // ✅ Entrenadores desde caché (no llama a la DB cada vez que se abre el modal)
+  const { data: entrenadores = [], isLoading: cargandoEntrenadores } = useTrainers(gimnasioId)
 
   // Cargar miembros disponibles para reservar
   useEffect(() => {
@@ -117,23 +119,7 @@ export function ModalReservarClase({ abierto, onCerrar, sesion, gimnasioId, onEx
     }
   }
 
-  const cargarEntrenadores = async () => {
-    setCargandoEntrenadores(true)
-    try {
-      const { data, error } = await supabase
-        .from('trainers')
-        .select('id, perfil_id, perfil:perfiles(nombre_completo)')
-        .is('deleted_at', null)
-        .eq('gimnasio_id', gimnasioId)
-        
-      if (error) throw error
-      setEntrenadores(data || [])
-    } catch {
-      toast.error('Error al cargar entrenadores')
-    } finally {
-      setCargandoEntrenadores(false)
-    }
-  }
+  // El hook useTrainers ya se encarga de cargar los entrenadores desde caché
 
   const handleCambiarEntrenador = async (entrenadorId: string) => {
     if (!sesion?.horario?.id) return
@@ -431,7 +417,7 @@ export function ModalReservarClase({ abierto, onCerrar, sesion, gimnasioId, onEx
                         defaultValue=""
                       >
                         <option value="" disabled className="text-black">Seleccione...</option>
-                        {entrenadores.map(e => (
+                        {entrenadores.map((e: any) => (
                           <option key={e.id} value={e.perfil_id} className="text-black">{e.perfil?.nombre_completo}</option>
                         ))}
                       </select>
@@ -450,7 +436,9 @@ export function ModalReservarClase({ abierto, onCerrar, sesion, gimnasioId, onEx
                       <button 
                         onClick={() => {
                           setEditandoEntrenador(true)
-                          if (entrenadores.length === 0) cargarEntrenadores()
+                          if (entrenadores.length === 0) {
+                            // No-op: useTrainers hook already handles loading
+                          }
                         }}
                         className="ml-auto text-[10px] font-black uppercase tracking-widest text-brand-primario hover:text-brand-primario/80 transition-colors"
                       >

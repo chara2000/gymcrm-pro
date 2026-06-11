@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { crearClienteSupabase } from '@/lib/supabase/cliente'
+import { useAuthStore } from '@/store/useAuthStore'
 import { toast } from 'sonner'
 import { 
   Eye, EyeOff, Dumbbell, Zap, 
@@ -22,8 +23,16 @@ const STATS = [
 export default function PaginaLogin() {
   const router = useRouter()
   const supabase = crearClienteSupabase()
+  const { user, cargando: authCargando } = useAuthStore()
+
+  useEffect(() => {
+    if (!authCargando && user) {
+      router.push('/dashboard')
+    }
+  }, [user, authCargando, router])
 
   const [email, setEmail] = useState('')
+
   const [contrasena, setContrasena] = useState('')
   const [mostrarContrasena, setMostrarContrasena] = useState(false)
   const [cargando, setCargando] = useState(false)

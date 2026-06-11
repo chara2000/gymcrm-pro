@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { 
   CheckCircle2, Edit3, Copy, MessageSquare, Pause,
   Calendar, Zap, Star, Target, Activity, Download,
-  Plus, History, Save, Edit, FileText, ChevronLeft, Trash2, Mail, Phone, Dumbbell,
+  Plus, History, Save, Edit, FileText, ChevronLeft, Trash2, Mail, Phone, Dumbbell, QrCode,
   Clock, CreditCard, Trophy, Ruler, LogIn, User, HeartPulse, ShieldAlert, Award, Tag, MapPin, UserCheck, Smartphone
 } from 'lucide-react'
 import { memberService } from '@/modules/memberships/services/memberService'
@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { crearClienteSupabase } from '@/lib/supabase/cliente'
+import { QRCodeSVG } from 'qrcode.react'
 
 // Modales
 import { ModalEditarPerfil } from '@/components/modals/ModalEditarPerfil'
@@ -51,6 +52,7 @@ export default function DetalleMiembro({ params }: { params: Promise<{ id: strin
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [isMeasuresModalOpen, setIsMeasuresModalOpen] = useState(false)
   const [isAssignTrainerOpen, setIsAssignTrainerOpen] = useState(false)
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false)
   const [notasTemp, setNotasTemp] = useState('')
   const [guardandoNotas, setGuardandoNotas] = useState(false)
   const [guardandoVisita, setGuardandoVisita] = useState(false)
@@ -494,6 +496,15 @@ export default function DetalleMiembro({ params }: { params: Promise<{ id: strin
               </button>
               <button onClick={() => setIsAssignTrainerOpen(true)} className="btn-zenith-outline text-xs h-11 px-5 bg-white/5 hover:bg-white/10 flex items-center gap-2 border-white/10"><Dumbbell size={16} className="text-brand-primario"/> Asignar Entrenador</button>
               <button onClick={handleMensaje} className="btn-zenith-outline text-xs h-11 px-5 bg-white/5 hover:bg-white/10 flex items-center gap-2 border-white/10"><MessageSquare size={16}/> Mensaje</button>
+              {miembro.codigo_miembro && (
+                <button 
+                  onClick={() => setIsQrModalOpen(true)} 
+                  className="flex items-center justify-center h-11 w-11 rounded-2xl bg-brand-primario/10 hover:bg-brand-primario hover:text-black transition-all text-brand-primario border border-brand-primario/20 group/qr"
+                  title="Ver Pase Digital QR"
+                >
+                  <QrCode size={20} className="group-hover/qr:scale-110 transition-transform" />
+                </button>
+              )}
               <button onClick={() => setIsDeleteModalOpen(true)} className="flex items-center justify-center h-11 w-11 rounded-2xl bg-red-500/10 hover:bg-red-500 hover:text-white transition-all text-red-500 border border-red-500/20 group/del">
                 <Trash2 size={20} className="group-hover/del:scale-110 transition-transform" />
               </button>
@@ -1618,6 +1629,64 @@ export default function DetalleMiembro({ params }: { params: Promise<{ id: strin
         email={miembro.email || ''}
         onConfirmar={handleHabilitarAcceso}
       />
+
+      {/* Modal Pase Digital QR */}
+      <AnimatePresence>
+        {isQrModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsQrModalOpen(false)}
+              className="absolute inset-0 bg-black/80 backdrop-blur-md"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="relative w-full max-w-[90vw] sm:max-w-[360px] bg-black/60 border border-white/10 rounded-[2rem] sm:rounded-[2.5rem] p-6 sm:p-8 !overflow-hidden shadow-[0_30px_60px_rgba(0,0,0,0.8)] z-10 flex flex-col items-center group/modal"
+            >
+              <div className="absolute -inset-1 bg-gradient-to-r from-brand-primario/20 to-brand-terciario/20 rounded-[2rem] sm:rounded-[2.5rem] blur-xl opacity-30 group-hover/modal:opacity-60 transition duration-1000" />
+              <div className="absolute inset-0 bg-gradient-to-br from-brand-primario/5 to-transparent pointer-events-none" />
+              <button
+                onClick={() => setIsQrModalOpen(false)}
+                className="absolute top-4 right-4 sm:top-6 sm:right-6 text-white/40 hover:text-white transition-colors text-xs font-black uppercase tracking-widest bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl z-20"
+              >
+                Cerrar
+              </button>
+              <div className="flex flex-col items-center gap-4 sm:gap-6 mt-4 sm:mt-6 w-full relative z-10">
+                <div className="flex flex-col items-center gap-1 sm:gap-1.5 text-center">
+                  <h3 className="text-lg sm:text-xl font-black italic uppercase text-white tracking-tighter">
+                    ZENITH <span className="text-brand-primario">ELITE</span>
+                  </h3>
+                  <p className="text-[8px] sm:text-[9px] font-black uppercase tracking-[0.4em] text-white/30">Pase Digital de Acceso</p>
+                </div>
+                <div className="p-4 sm:p-5 bg-black rounded-[1.5rem] sm:rounded-[2rem] border border-white/10 relative overflow-hidden flex items-center justify-center shadow-[0_20px_40px_rgba(0,0,0,0.6)]">
+                  <div className="absolute top-0 left-0 w-full h-[2px] bg-brand-primario/60 animate-scan pointer-events-none" />
+                  <QRCodeSVG
+                    value={miembro.codigo_miembro || miembro.id}
+                    size={160}
+                    bgColor="#000000"
+                    fgColor="#C1F429"
+                    level="H"
+                    includeMargin={false}
+                  />
+                </div>
+                <div className="text-center w-full space-y-0.5 sm:space-y-1">
+                  <p className="text-xs sm:text-sm font-black italic uppercase text-white tracking-tight leading-none truncate">{miembro.nombre_completo}</p>
+                  <p className="text-[9px] sm:text-[10px] font-mono text-brand-primario tracking-widest uppercase">{miembro.codigo_miembro || 'SIN CODIGO'}</p>
+                </div>
+                <div className="w-full h-px bg-white/5" />
+                <div className="flex items-center gap-2 sm:gap-2.5 text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-white/40 bg-white/5 py-2.5 sm:py-3 px-4 sm:px-5 rounded-2xl border border-white/5 w-full justify-center">
+                  <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-brand-primario animate-pulse shadow-[0_0_10px_#c1f429]" />
+                  Escanear para Check-In
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       <ModalConfirmacionEliminar
         isOpen={modalConfirmMedidaOpen}

@@ -16,8 +16,17 @@ export default function QueryProvider({ children }: { children: React.ReactNode 
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 60 * 1000,
+            // Datos se consideran frescos por 5 minutos → 0 viajes innecesarios a la DB
+            staleTime: 1000 * 60 * 5,
+            // Cache permanece en memoria 30 minutos tras quedar sin suscriptores
+            gcTime: 1000 * 60 * 30,
+            // No re-pedir al enfocar la ventana (evita spam en cambios de pestaña)
             refetchOnWindowFocus: false,
+            // Sí refrescar cuando el usuario vuelve a conectarse a internet
+            refetchOnReconnect: true,
+            // Reintentar 2 veces en caso de error de red
+            retry: 2,
+            retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 10000),
           },
         },
       })

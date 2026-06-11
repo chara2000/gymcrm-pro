@@ -7,18 +7,78 @@ import CommandPalette from '@/components/layout/CommandPalette'
 import DrawerNotificaciones from '@/components/layout/DrawerNotificaciones'
 import { crearClienteSupabase } from '@/lib/supabase/cliente'
 import { EVENTO_NOTIFICACIONES_ACTUALIZADAS } from '@/modules/notifications/services/notificationService'
-
+import { useAuthStore } from '@/store/useAuthStore'
 import { useSupabaseRealtime } from '@/hooks/useSupabaseRealtime'
+import { useQueryClient } from '@tanstack/react-query'
+import { queryKeys } from '@/lib/queryKeys'
 
 export default function LayoutDashboard({ children }: { children: React.ReactNode }) {
   const supabase = crearClienteSupabase()
   const { aforo, conectado: realtimeConectado } = useSupabaseRealtime()
+  const { perfil } = useAuthStore()
+  const queryClient = useQueryClient()
 
   const [commandPaletteAbierto, setCommandPaletteAbierto] = useState(false)
   const [notificacionesAbiertas, setNotificacionesAbiertas] = useState(false)
   const [sidebarAbiertoMobil, setSidebarAbiertoMobil] = useState(false)
   const [nombreUsuario, setNombreUsuario] = useState('')
   const [notifPendientes, setNotifPendientes] = useState(0)
+
+  // 🔥 Precalentar el caché al entrar al dashboard
+  // Esto hace que al abrir cualquier modal (pagos, clases, etc.) los datos ya estén listos
+  useEffect(() => {
+    const gymId = perfil?.gimnasio_id
+    if (!gymId) return
+
+    // Pre-fetch planes (usado en ModalNuevoPago)
+    queryClient.prefetchQuery({
+      queryKey: queryKeys.planes.byGym(gymId),
+      queryFn: async () => {
+        const { data } = await supabase
+          .from('planes')
+          .select('*')
+          .eq('gimnasio_id', gymId)
+          .eq('esta_activo', true)
+          .is('deleted_at', null)
+          .order('orden', { ascending: true })
+        return (data || []).map((p: Record<string, unknown>) => ({
+          ...p,
+          precio: parseFloat(p.precio as string) || 0,
+          duracion_dias: parseInt(p.duracion_dias as string) || 0,
+        }))
+      },
+      staleTime: 1000 * 60 * 10,
+    })
+
+    // Pre-fetch entrenadores (usado en modales de clases)
+    queryClient.prefetchQuery({
+      queryKey: queryKeys.trainers.byGym(gymId),
+      queryFn: async () => {
+        const { data } = await supabase
+          .from('trainers')
+          .select('id, perfil_id, gimnasio_id, especialidad, perfil:perfiles(nombre_completo, url_avatar, email, telefono, esta_activo)')
+          .eq('gimnasio_id', gymId)
+          .is('deleted_at', null)
+        return data || []
+      },
+      staleTime: 1000 * 60 * 5,
+    })
+
+    // Pre-fetch tipos de clase (usado en modales de nueva/editar clase)
+    queryClient.prefetchQuery({
+      queryKey: queryKeys.tiposClase.byGym(gymId),
+      queryFn: async () => {
+        const { data } = await supabase
+          .from('tipos_clase')
+          .select('*')
+          .eq('gimnasio_id', gymId)
+          .eq('esta_activo', true)
+          .order('nombre', { ascending: true })
+        return data || []
+      },
+      staleTime: 1000 * 60 * 15,
+    })
+  }, [perfil?.gimnasio_id, queryClient, supabase])
 
   useEffect(() => {
     supabase.auth.getUser().then((res: any) => {

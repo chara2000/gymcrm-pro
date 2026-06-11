@@ -13,6 +13,7 @@ import { formatearMoneda, cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useQueryClient } from '@tanstack/react-query'
+import { usePlanes } from '@/hooks/useGymData'
 
 interface Props {
   abierto: boolean
@@ -61,12 +62,14 @@ export function ModalNuevoPago({
   const [busqueda, setBusqueda] = useState('')
   const [miembros, setMiembros] = useState<any[]>([])
   const [miembroSel, setMiembroSel] = useState<any>(miembroPreseleccionado ?? null)
-  const [planes, setPlanes] = useState<any[]>([])
   const [planSel, setPlanSel] = useState<any>(null)
   const [metodo, setMetodo] = useState('efectivo')
   const [descuento, setDescuento] = useState(0)
   const [notas, setNotas] = useState('')
   const [enviando, setEnviando] = useState(false)
+
+  // ✅ Planes desde caché: se cargan una vez y se reutilizan en todos los pagos
+  const { data: planes = [] } = usePlanes(gimnasioId)
 
   useEffect(() => {
     if (!abierto) {
@@ -184,25 +187,7 @@ export function ModalNuevoPago({
     return () => clearTimeout(t)
   }, [busqueda, paso, gimnasioId, supabase])
 
-  useEffect(() => {
-    if (paso === 2 && gimnasioId) {
-      supabase
-        .from('planes')
-        .select('*')
-        .eq('gimnasio_id', gimnasioId)
-        .eq('esta_activo', true)
-        .is('deleted_at', null)
-        .order('precio', { ascending: true })
-        .then(({ data }: { data: any[] | null }) => {
-          setPlanes(
-            (data || []).map((p) => ({
-              ...p,
-              precio: parseFloat(p.precio) || 0,
-            }))
-          )
-        })
-    }
-  }, [paso, gimnasioId, supabase])
+  // Los planes se cargan automáticamente via usePlanes() con caché
 
   const invalidarReportes = () => {
     queryClient.invalidateQueries({ queryKey: ['reportes-financieros'] })
@@ -407,7 +392,7 @@ export function ModalNuevoPago({
                   <div className="space-y-4">
                     <label className="text-[9px] font-black uppercase text-white/40 tracking-[0.2em] ml-1">Seleccionar Portafolio</label>
                     <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
-                      {planes.map((p) => (
+                      {planes.map((p: any) => (
                         <button
                           key={p.id}
                           onClick={() => setPlanSel(p)}
